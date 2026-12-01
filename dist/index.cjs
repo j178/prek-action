@@ -67823,7 +67823,17 @@ var knownChecksumsByAsset = /* @__PURE__ */ new Map([
   ["0.5.9:prek-x86_64-apple-darwin.tar.gz", "a7e6be8c62be36c5eda5cb70cc053b29e2941853dc0c3d859710f2651052d516"],
   ["0.5.9:prek-x86_64-pc-windows-msvc.zip", "b772063b6d9195c0647c0e73cfa258208d03b2b51abff115b76d24aefa189d0b"],
   ["0.5.9:prek-x86_64-unknown-linux-gnu.tar.gz", "2fee13923018dd517c19dba032ddcae8010cadfb81bc47e742ad5e8981a3f126"],
-  ["0.5.9:prek-x86_64-unknown-linux-musl.tar.gz", "7b00ac6a6e4cbb5d1711cb759c1fc279281d1446317ebede513a4d03bf7a7e2c"]
+  ["0.5.9:prek-x86_64-unknown-linux-musl.tar.gz", "7b00ac6a6e4cbb5d1711cb759c1fc279281d1446317ebede513a4d03bf7a7e2c"],
+  ["0.6.0:prek-aarch64-apple-darwin.tar.gz", "98c73ff610694fa979cce21e6d388f784109524644a6ba3f939dd7e20972d81f"],
+  ["0.6.0:prek-aarch64-pc-windows-msvc.zip", "5202f5fdffc28e05d7b94dd133d30dec7122157ac316638af4a16ee31bf02093"],
+  ["0.6.0:prek-aarch64-unknown-linux-gnu.tar.gz", "892aa5b6ef288c82f5831a9433accdf936905a3aab51cd8302992b9cf7adc675"],
+  ["0.6.0:prek-aarch64-unknown-linux-musl.tar.gz", "a9cb4fc96bc37ac07a3b6386bf17355218ba9496626b4e40d5d9b71e3ef20258"],
+  ["0.6.0:prek-powerpc64le-unknown-linux-gnu.tar.gz", "ea1d80c7643e75ce03042c79e3134acbcb7f0e672df5963b53f6a813e9d32a88"],
+  ["0.6.0:prek-riscv64gc-unknown-linux-gnu.tar.gz", "74ae6c9d259f3be2a6e67ee715a8ad7667a5f10157ea122fd3023975e7c0e6e4"],
+  ["0.6.0:prek-x86_64-apple-darwin.tar.gz", "7c663dd147be194de1655a4c8090d0c27a2862ff4eaea69d3b9c323e5f07eb76"],
+  ["0.6.0:prek-x86_64-pc-windows-msvc.zip", "185e983e212a567a0dba11a1dbca10a8b8d7ac007c7bd344a2d2448fb3240ba4"],
+  ["0.6.0:prek-x86_64-unknown-linux-gnu.tar.gz", "90306caeeb22da633a36fc4c4d9a1f7eda1fe52fc3f980c6697533ed608ec5b5"],
+  ["0.6.0:prek-x86_64-unknown-linux-musl.tar.gz", "a36fc9f902deb1498a72075e37e074ee27139a9a40fc57dc4b308546fb5267e8"]
 ]);
 
 // src/manifest.ts
