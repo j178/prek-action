@@ -1288,5 +1288,15 @@ export const knownChecksumsByAsset = new Map<string, string>([
   ['0.6.0:prek-x86_64-apple-darwin.tar.gz', '7c663dd147be194de1655a4c8090d0c27a2862ff4eaea69d3b9c323e5f07eb76'],
   ['0.6.0:prek-x86_64-pc-windows-msvc.zip', '185e983e212a567a0dba11a1dbca10a8b8d7ac007c7bd344a2d2448fb3240ba4'],
   ['0.6.0:prek-x86_64-unknown-linux-gnu.tar.gz', '90306caeeb22da633a36fc4c4d9a1f7eda1fe52fc3f980c6697533ed608ec5b5'],
-  ['0.6.0:prek-x86_64-unknown-linux-musl.tar.gz', 'a36fc9f902deb1498a72075e37e074ee27139a9a40fc57dc4b308546fb5267e8']
+  ['0.6.0:prek-x86_64-unknown-linux-musl.tar.gz', 'a36fc9f902deb1498a72075e37e074ee27139a9a40fc57dc4b308546fb5267e8'],
+  ['0.6.1:prek-aarch64-apple-darwin.tar.gz', 'eb5fbb30a3e66f0c574dc2aa2459151809a47c5263f9979f20a9a991036441e8'],
+  ['0.6.1:prek-aarch64-pc-windows-msvc.zip', 'efd28e29877a9ed792b2da186eab2d8f41d8f39f2820ed644f9b91bf114e00c3'],
+  ['0.6.1:prek-aarch64-unknown-linux-gnu.tar.gz', '482ae200b8da48dc75ce96cc139b70e67e3a0f8e3112c6e242cc0681906497ec'],
+  ['0.6.1:prek-aarch64-unknown-linux-musl.tar.gz', 'fd0c04a65fbfa32ad9be76de1ec8c22959dd7f1e2aab36718bfdd21ce5c50cc8'],
+  ['0.6.1:prek-powerpc64le-unknown-linux-gnu.tar.gz', 'f64696560409acf82238b67217631ed1802182a08c957c902ce24cc276cb6041'],
+  ['0.6.1:prek-riscv64gc-unknown-linux-gnu.tar.gz', '14acf3d432d4a0b2086a6018e52ac198726a452c8bc77035f408b8120b203806'],
+  ['0.6.1:prek-x86_64-apple-darwin.tar.gz', 'c33d0ed219970ee3eb1bd0c3ff62743bf60bec29018addaaabb97a4bc02b1dfa'],
+  ['0.6.1:prek-x86_64-pc-windows-msvc.zip', '7dffc5584ae903ea91263cc9c4f79cd74a0bc1b7e568fad863991773a2f35aaf'],
+  ['0.6.1:prek-x86_64-unknown-linux-gnu.tar.gz', '4b227c3b6c6d0cba663971b1e0ad5a9c10eae0cc40bf5690778201e08be5c9b5'],
+  ['0.6.1:prek-x86_64-unknown-linux-musl.tar.gz', '438cfd5f6d9eb0e9159c62132e45bd988d352858ee60a0dc2d5edb47729d512e']
 ])
