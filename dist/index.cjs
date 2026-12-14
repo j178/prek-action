@@ -31804,8 +31804,8 @@ var Path = class {
         let remaining = itemPath;
         let dir = dirname4(remaining);
         while (dir !== remaining) {
-          const basename5 = path7.basename(remaining);
-          this.segments.unshift(basename5);
+          const basename6 = path7.basename(remaining);
+          this.segments.unshift(basename6);
           remaining = dir;
           dir = dirname4(remaining);
         }
@@ -66028,24 +66028,41 @@ async function buildCacheKeys(workingDirectory) {
 }
 __name(buildCacheKeys, "buildCacheKeys");
 async function hashConfigFiles(workingDirectory) {
-  const matcher = await create(getConfigPatterns(workingDirectory).join("\n"));
+  const matcher = await create(getConfigPatterns(workingDirectory).join("\n"), {
+    implicitDescendants: false,
+    matchDirectories: false
+  });
   const files = await matcher.glob();
-  if (files.length === 0) {
-    return "no-config";
-  }
   const digest = crypto4.createHash("sha256");
+  let hasConfig = false;
   for (const file of files.sort()) {
+    const content = await fs9.readFile(file);
+    const filename = path14.basename(file);
+    if ((filename === "Cargo.toml" || filename === "pyproject.toml") && !mayContainManifestPrekConfig(filename, content.toString("utf8"))) {
+      continue;
+    }
+    hasConfig = true;
     digest.update(path14.relative(workingDirectory, file));
     digest.update("\0");
-    digest.update(
-      crypto4.createHash("sha256").update(await fs9.readFile(file)).digest()
-    );
+    digest.update(crypto4.createHash("sha256").update(content).digest());
   }
-  return digest.digest("hex");
+  return hasConfig ? digest.digest("hex") : "no-config";
 }
 __name(hashConfigFiles, "hashConfigFiles");
+function mayContainManifestPrekConfig(filename, content) {
+  if (/\\[uUx]/u.test(content)) {
+    return true;
+  }
+  if (!content.includes("prek")) {
+    return false;
+  }
+  return filename === "pyproject.toml" ? content.includes("tool") : content.includes("metadata") && (content.includes("package") || content.includes("workspace"));
+}
+__name(mayContainManifestPrekConfig, "mayContainManifestPrekConfig");
 function getConfigPatterns(workingDirectory) {
   return [
+    path14.join(workingDirectory, "**", "Cargo.toml").replaceAll(path14.sep, "/"),
+    path14.join(workingDirectory, "**", "pyproject.toml").replaceAll(path14.sep, "/"),
     path14.join(workingDirectory, "**", "prek.toml").replaceAll(path14.sep, "/"),
     path14.join(workingDirectory, "**", ".pre-commit-config.yaml").replaceAll(path14.sep, "/"),
     path14.join(workingDirectory, "**", ".pre-commit-config.yml").replaceAll(path14.sep, "/")

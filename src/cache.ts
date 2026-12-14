@@ -112,28 +112,50 @@ async function buildCacheKeys(workingDirectory: string) {
 }
 
 async function hashConfigFiles(workingDirectory: string): Promise<string> {
-  const matcher = await glob.create(getConfigPatterns(workingDirectory).join('\n'))
+  const matcher = await glob.create(getConfigPatterns(workingDirectory).join('\n'), {
+    implicitDescendants: false,
+    matchDirectories: false,
+  })
   const files = await matcher.glob()
-  if (files.length === 0) {
-    return 'no-config'
-  }
-
   const digest = crypto.createHash('sha256')
+  let hasConfig = false
   for (const file of files.sort()) {
+    const content = await fs.readFile(file)
+    const filename = path.basename(file)
+    if (
+      (filename === 'Cargo.toml' || filename === 'pyproject.toml') &&
+      !mayContainManifestPrekConfig(filename, content.toString('utf8'))
+    ) {
+      continue
+    }
+
+    hasConfig = true
     digest.update(path.relative(workingDirectory, file))
     digest.update('\0')
-    digest.update(
-      crypto
-        .createHash('sha256')
-        .update(await fs.readFile(file))
-        .digest(),
-    )
+    digest.update(crypto.createHash('sha256').update(content).digest())
   }
-  return digest.digest('hex')
+  return hasConfig ? digest.digest('hex') : 'no-config'
+}
+
+function mayContainManifestPrekConfig(filename: string, content: string): boolean {
+  // Check for the key segments separately to cover dotted keys, inline tables,
+  // and arrays of tables. Hexadecimal escapes can hide segments in quoted keys.
+  // Unrelated text with the same segments may also be included in the hash.
+  if (/\\[uUx]/u.test(content)) {
+    return true
+  }
+  if (!content.includes('prek')) {
+    return false
+  }
+  return filename === 'pyproject.toml'
+    ? content.includes('tool')
+    : content.includes('metadata') && (content.includes('package') || content.includes('workspace'))
 }
 
 function getConfigPatterns(workingDirectory: string): string[] {
   return [
+    path.join(workingDirectory, '**', 'Cargo.toml').replaceAll(path.sep, '/'),
+    path.join(workingDirectory, '**', 'pyproject.toml').replaceAll(path.sep, '/'),
     path.join(workingDirectory, '**', 'prek.toml').replaceAll(path.sep, '/'),
     path.join(workingDirectory, '**', '.pre-commit-config.yaml').replaceAll(path.sep, '/'),
     path.join(workingDirectory, '**', '.pre-commit-config.yml').replaceAll(path.sep, '/'),

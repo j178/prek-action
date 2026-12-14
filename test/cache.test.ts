@@ -142,6 +142,72 @@ describe('restorePrekCache', () => {
     expect(toolkitMocks.restoreCache.mock.lastCall?.[2] ?? []).toEqual([])
   })
 
+  it.each([
+    ['tool table', 'services/api/pyproject.toml', '[tool.prek]\nrepos = []\n'],
+    ['TOML 1.1 hexadecimal escape', 'pyproject.toml', '[tool."pr\\x65k"]\nrepos = []\n'],
+    ['package metadata', 'crates/app/Cargo.toml', '[package.metadata.prek]\nrepos = []\n'],
+    ['workspace metadata', 'Cargo.toml', '[workspace.metadata.prek]\nrepos = []\n'],
+    ['array of repo tables', 'Cargo.toml', '[[workspace.metadata.prek.repos]]\nrepo = "local"\n'],
+    ['dotted keys', 'Cargo.toml', '[package]\nmetadata . "prek" . repos = []\n'],
+    [
+      'escaped keys in inline tables',
+      'pyproject.toml',
+      String.raw`tool = {"pr\u0065k" = {repos = []}}`,
+    ],
+  ])('hashes prek configuration in project manifests (%s)', async (_kind, relativePath, config) => {
+    const workingDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'prek-action-cargo-test-'))
+    try {
+      const initial = await restorePrekCache(workingDirectory)
+      expect(initial.primaryKey).toContain('|no-config|')
+
+      const manifest = path.join(workingDirectory, relativePath)
+      await fs.mkdir(path.dirname(manifest), { recursive: true })
+      await fs.writeFile(manifest, config)
+      const first = await restorePrekCache(workingDirectory)
+      expect(first.primaryKey).not.toContain('|no-config|')
+
+      await fs.appendFile(manifest, '\n# manifest changed\n')
+      const second = await restorePrekCache(workingDirectory)
+      expect(second.primaryKey).not.toBe(first.primaryKey)
+    } finally {
+      await fs.rm(workingDirectory, { force: true, recursive: true })
+    }
+  })
+
+  it('keeps existing keys when unrelated project manifests are present', async () => {
+    const workingDirectory = await createWorkingDirectory()
+    try {
+      const initial = await restorePrekCache(workingDirectory)
+      await fs.writeFile(
+        path.join(workingDirectory, 'Cargo.toml'),
+        '[package]\nname = "prek"\ndescription = "Use the prek tool with this crate"\n' +
+          '[dependencies]\nprek = "0.6"\n',
+      )
+      await fs.writeFile(
+        path.join(workingDirectory, 'pyproject.toml'),
+        '[tool.ruff]\nline-length = 100\n',
+      )
+      const current = await restorePrekCache(workingDirectory)
+      expect(current.primaryKey).toBe(initial.primaryKey)
+    } finally {
+      await fs.rm(workingDirectory, { force: true, recursive: true })
+    }
+  })
+
+  it.each([
+    ['Cargo.toml', '[tool.prek]\nrepos = []\n'],
+    ['pyproject.toml', '[package.metadata.prek]\nrepos = []\n'],
+  ])('ignores a prek table for a different manifest type in %s', async (manifest, config) => {
+    const workingDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'prek-action-manifest-test-'))
+    try {
+      await fs.writeFile(path.join(workingDirectory, manifest), config)
+      const result = await restorePrekCache(workingDirectory)
+      expect(result.primaryKey).toContain('|no-config|')
+    } finally {
+      await fs.rm(workingDirectory, { force: true, recursive: true })
+    }
+  })
+
   it('logs a cache miss without saving a matched key', async () => {
     const workingDirectory = await createWorkingDirectory()
 
