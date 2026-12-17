@@ -4196,7 +4196,7 @@ var require_util2 = __commonJS({
     try {
       crypto7 = require("node:crypto");
       const possibleRelevantHashes = ["sha256", "sha384", "sha512"];
-      supportedHashes = crypto7.getHashes().filter((hash) => possibleRelevantHashes.includes(hash));
+      supportedHashes = crypto7.getHashes().filter((hash2) => possibleRelevantHashes.includes(hash2));
     } catch {
     }
     function responseURL(response) {
@@ -15215,7 +15215,7 @@ var require_util4 = __commonJS({
     var { getEncoding } = require_encoding();
     var { serializeAMimeType, parseMIMEType } = require_data_url();
     var { types: types2 } = require("node:util");
-    var { StringDecoder } = require("string_decoder");
+    var { StringDecoder: StringDecoder2 } = require("string_decoder");
     var { btoa: btoa2 } = require("node:buffer");
     var staticPropertyDescriptors = {
       enumerable: true,
@@ -15308,7 +15308,7 @@ var require_util4 = __commonJS({
             dataURL += serializeAMimeType(parsed);
           }
           dataURL += ";base64,";
-          const decoder = new StringDecoder("latin1");
+          const decoder = new StringDecoder2("latin1");
           for (const chunk of bytes) {
             dataURL += btoa2(decoder.write(chunk));
           }
@@ -15337,7 +15337,7 @@ var require_util4 = __commonJS({
         }
         case "BinaryString": {
           let binaryString = "";
-          const decoder = new StringDecoder("latin1");
+          const decoder = new StringDecoder2("latin1");
           for (const chunk of bytes) {
             binaryString += decoder.write(chunk);
           }
@@ -21585,12 +21585,12 @@ var require_common = __commonJS({
       createDebug.skips = [];
       createDebug.formatters = {};
       function selectColor(namespace) {
-        let hash = 0;
+        let hash2 = 0;
         for (let i = 0; i < namespace.length; i++) {
-          hash = (hash << 5) - hash + namespace.charCodeAt(i);
-          hash |= 0;
+          hash2 = (hash2 << 5) - hash2 + namespace.charCodeAt(i);
+          hash2 |= 0;
         }
-        return createDebug.colors[Math.abs(hash) % createDebug.colors.length];
+        return createDebug.colors[Math.abs(hash2) % createDebug.colors.length];
       }
       __name(selectColor, "selectColor");
       createDebug.selectColor = selectColor;
@@ -28783,6 +28783,9 @@ var _summary = new Summary();
 // node_modules/@actions/core/lib/platform.js
 var import_os2 = __toESM(require("os"), 1);
 
+// node_modules/@actions/exec/lib/exec.js
+var import_string_decoder = require("string_decoder");
+
 // node_modules/@actions/exec/lib/toolrunner.js
 var os3 = __toESM(require("os"), 1);
 var events = __toESM(require("events"), 1);
@@ -29642,6 +29645,39 @@ function exec(commandLine, args, options) {
   });
 }
 __name(exec, "exec");
+function getExecOutput(commandLine, args, options) {
+  return __awaiter7(this, void 0, void 0, function* () {
+    var _a2, _b;
+    let stdout = "";
+    let stderr = "";
+    const stdoutDecoder = new import_string_decoder.StringDecoder("utf8");
+    const stderrDecoder = new import_string_decoder.StringDecoder("utf8");
+    const originalStdoutListener = (_a2 = options === null || options === void 0 ? void 0 : options.listeners) === null || _a2 === void 0 ? void 0 : _a2.stdout;
+    const originalStdErrListener = (_b = options === null || options === void 0 ? void 0 : options.listeners) === null || _b === void 0 ? void 0 : _b.stderr;
+    const stdErrListener = /* @__PURE__ */ __name((data) => {
+      stderr += stderrDecoder.write(data);
+      if (originalStdErrListener) {
+        originalStdErrListener(data);
+      }
+    }, "stdErrListener");
+    const stdOutListener = /* @__PURE__ */ __name((data) => {
+      stdout += stdoutDecoder.write(data);
+      if (originalStdoutListener) {
+        originalStdoutListener(data);
+      }
+    }, "stdOutListener");
+    const listeners = Object.assign(Object.assign({}, options === null || options === void 0 ? void 0 : options.listeners), { stdout: stdOutListener, stderr: stdErrListener });
+    const exitCode = yield exec(commandLine, args, Object.assign(Object.assign({}, options), { listeners }));
+    stdout += stdoutDecoder.end();
+    stderr += stderrDecoder.end();
+    return {
+      exitCode,
+      stdout,
+      stderr
+    };
+  });
+}
+__name(getExecOutput, "getExecOutput");
 
 // node_modules/@actions/core/lib/platform.js
 var platform = import_os2.default.platform();
@@ -29744,6 +29780,51 @@ function getState(name) {
   return process.env[`STATE_${name}`] || "";
 }
 __name(getState, "getState");
+
+// node_modules/string-argv/index.js
+function parseArgsStringToArgv(value, env, file) {
+  const myArray = [];
+  if (env) {
+    myArray.push(env);
+  }
+  if (file) {
+    myArray.push(file);
+  }
+  let current = "";
+  let inQuote = null;
+  let hasToken = false;
+  let i = 0;
+  while (i < value.length) {
+    const char = value[i];
+    if (inQuote) {
+      if (char === inQuote) {
+        inQuote = null;
+      } else {
+        current += char;
+      }
+    } else {
+      if (char === '"' || char === "'") {
+        inQuote = char;
+        hasToken = true;
+      } else if (/\s/.test(char)) {
+        if (hasToken) {
+          myArray.push(current);
+          current = "";
+          hasToken = false;
+        }
+      } else {
+        current += char;
+        hasToken = true;
+      }
+    }
+    i++;
+  }
+  if (hasToken) {
+    myArray.push(current);
+  }
+  return myArray;
+}
+__name(parseArgsStringToArgv, "parseArgsStringToArgv");
 
 // src/cache.ts
 var crypto4 = __toESM(require("node:crypto"), 1);
@@ -64213,26 +64294,26 @@ __name(saveCache, "saveCache");
 
 // node_modules/@actions/cache/lib/generated/results/api/v1/cache.js
 var import_runtime_rpc = __toESM(require_commonjs2(), 1);
-var import_runtime266 = __toESM(require_commonjs(), 1);
 var import_runtime267 = __toESM(require_commonjs(), 1);
 var import_runtime268 = __toESM(require_commonjs(), 1);
 var import_runtime269 = __toESM(require_commonjs(), 1);
 var import_runtime270 = __toESM(require_commonjs(), 1);
+var import_runtime271 = __toESM(require_commonjs(), 1);
 
 // node_modules/@actions/cache/lib/generated/results/entities/v1/cachemetadata.js
-var import_runtime260 = __toESM(require_commonjs(), 1);
 var import_runtime261 = __toESM(require_commonjs(), 1);
 var import_runtime262 = __toESM(require_commonjs(), 1);
 var import_runtime263 = __toESM(require_commonjs(), 1);
 var import_runtime264 = __toESM(require_commonjs(), 1);
+var import_runtime265 = __toESM(require_commonjs(), 1);
 
 // node_modules/@actions/cache/lib/generated/results/entities/v1/cachescope.js
-var import_runtime254 = __toESM(require_commonjs(), 1);
 var import_runtime255 = __toESM(require_commonjs(), 1);
 var import_runtime256 = __toESM(require_commonjs(), 1);
 var import_runtime257 = __toESM(require_commonjs(), 1);
 var import_runtime258 = __toESM(require_commonjs(), 1);
-var CacheScope$Type = class extends import_runtime258.MessageType {
+var import_runtime259 = __toESM(require_commonjs(), 1);
+var CacheScope$Type = class extends import_runtime259.MessageType {
   static {
     __name(this, "CacheScope$Type");
   }
@@ -64256,9 +64337,9 @@ var CacheScope$Type = class extends import_runtime258.MessageType {
   }
   create(value) {
     const message = { scope: "", permission: "0" };
-    globalThis.Object.defineProperty(message, import_runtime257.MESSAGE_TYPE, { enumerable: false, value: this });
+    globalThis.Object.defineProperty(message, import_runtime258.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime256.reflectionMergePartial)(this, message, value);
+      (0, import_runtime257.reflectionMergePartial)(this, message, value);
     return message;
   }
   internalBinaryRead(reader, length, options, target) {
@@ -64280,26 +64361,26 @@ var CacheScope$Type = class extends import_runtime258.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime255.UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            (u === true ? import_runtime256.UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
       }
     }
     return message;
   }
   internalBinaryWrite(message, writer, options) {
     if (message.scope !== "")
-      writer.tag(1, import_runtime254.WireType.LengthDelimited).string(message.scope);
+      writer.tag(1, import_runtime255.WireType.LengthDelimited).string(message.scope);
     if (message.permission !== "0")
-      writer.tag(2, import_runtime254.WireType.Varint).int64(message.permission);
+      writer.tag(2, import_runtime255.WireType.Varint).int64(message.permission);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime255.UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+      (u == true ? import_runtime256.UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
     return writer;
   }
 };
 var CacheScope = new CacheScope$Type();
 
 // node_modules/@actions/cache/lib/generated/results/entities/v1/cachemetadata.js
-var CacheMetadata$Type = class extends import_runtime264.MessageType {
+var CacheMetadata$Type = class extends import_runtime265.MessageType {
   static {
     __name(this, "CacheMetadata$Type");
   }
@@ -64317,9 +64398,9 @@ var CacheMetadata$Type = class extends import_runtime264.MessageType {
   }
   create(value) {
     const message = { repositoryId: "0", scope: [] };
-    globalThis.Object.defineProperty(message, import_runtime263.MESSAGE_TYPE, { enumerable: false, value: this });
+    globalThis.Object.defineProperty(message, import_runtime264.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime262.reflectionMergePartial)(this, message, value);
+      (0, import_runtime263.reflectionMergePartial)(this, message, value);
     return message;
   }
   internalBinaryRead(reader, length, options, target) {
@@ -64341,26 +64422,26 @@ var CacheMetadata$Type = class extends import_runtime264.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime261.UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            (u === true ? import_runtime262.UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
       }
     }
     return message;
   }
   internalBinaryWrite(message, writer, options) {
     if (message.repositoryId !== "0")
-      writer.tag(1, import_runtime260.WireType.Varint).int64(message.repositoryId);
+      writer.tag(1, import_runtime261.WireType.Varint).int64(message.repositoryId);
     for (let i = 0; i < message.scope.length; i++)
-      CacheScope.internalBinaryWrite(message.scope[i], writer.tag(2, import_runtime260.WireType.LengthDelimited).fork(), options).join();
+      CacheScope.internalBinaryWrite(message.scope[i], writer.tag(2, import_runtime261.WireType.LengthDelimited).fork(), options).join();
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime261.UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+      (u == true ? import_runtime262.UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
     return writer;
   }
 };
 var CacheMetadata = new CacheMetadata$Type();
 
 // node_modules/@actions/cache/lib/generated/results/api/v1/cache.js
-var CreateCacheEntryRequest$Type = class extends import_runtime270.MessageType {
+var CreateCacheEntryRequest$Type = class extends import_runtime271.MessageType {
   static {
     __name(this, "CreateCacheEntryRequest$Type");
   }
@@ -64385,9 +64466,9 @@ var CreateCacheEntryRequest$Type = class extends import_runtime270.MessageType {
   }
   create(value) {
     const message = { key: "", version: "" };
-    globalThis.Object.defineProperty(message, import_runtime269.MESSAGE_TYPE, { enumerable: false, value: this });
+    globalThis.Object.defineProperty(message, import_runtime270.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime268.reflectionMergePartial)(this, message, value);
+      (0, import_runtime269.reflectionMergePartial)(this, message, value);
     return message;
   }
   internalBinaryRead(reader, length, options, target) {
@@ -64413,26 +64494,26 @@ var CreateCacheEntryRequest$Type = class extends import_runtime270.MessageType {
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime267.UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            (u === true ? import_runtime268.UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
       }
     }
     return message;
   }
   internalBinaryWrite(message, writer, options) {
     if (message.metadata)
-      CacheMetadata.internalBinaryWrite(message.metadata, writer.tag(1, import_runtime266.WireType.LengthDelimited).fork(), options).join();
+      CacheMetadata.internalBinaryWrite(message.metadata, writer.tag(1, import_runtime267.WireType.LengthDelimited).fork(), options).join();
     if (message.key !== "")
-      writer.tag(2, import_runtime266.WireType.LengthDelimited).string(message.key);
+      writer.tag(2, import_runtime267.WireType.LengthDelimited).string(message.key);
     if (message.version !== "")
-      writer.tag(3, import_runtime266.WireType.LengthDelimited).string(message.version);
+      writer.tag(3, import_runtime267.WireType.LengthDelimited).string(message.version);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime267.UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+      (u == true ? import_runtime268.UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
     return writer;
   }
 };
 var CreateCacheEntryRequest = new CreateCacheEntryRequest$Type();
-var CreateCacheEntryResponse$Type = class extends import_runtime270.MessageType {
+var CreateCacheEntryResponse$Type = class extends import_runtime271.MessageType {
   static {
     __name(this, "CreateCacheEntryResponse$Type");
   }
@@ -64463,9 +64544,9 @@ var CreateCacheEntryResponse$Type = class extends import_runtime270.MessageType 
   }
   create(value) {
     const message = { ok: false, signedUploadUrl: "", message: "" };
-    globalThis.Object.defineProperty(message, import_runtime269.MESSAGE_TYPE, { enumerable: false, value: this });
+    globalThis.Object.defineProperty(message, import_runtime270.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime268.reflectionMergePartial)(this, message, value);
+      (0, import_runtime269.reflectionMergePartial)(this, message, value);
     return message;
   }
   internalBinaryRead(reader, length, options, target) {
@@ -64491,26 +64572,26 @@ var CreateCacheEntryResponse$Type = class extends import_runtime270.MessageType 
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime267.UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            (u === true ? import_runtime268.UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
       }
     }
     return message;
   }
   internalBinaryWrite(message, writer, options) {
     if (message.ok !== false)
-      writer.tag(1, import_runtime266.WireType.Varint).bool(message.ok);
+      writer.tag(1, import_runtime267.WireType.Varint).bool(message.ok);
     if (message.signedUploadUrl !== "")
-      writer.tag(2, import_runtime266.WireType.LengthDelimited).string(message.signedUploadUrl);
+      writer.tag(2, import_runtime267.WireType.LengthDelimited).string(message.signedUploadUrl);
     if (message.message !== "")
-      writer.tag(3, import_runtime266.WireType.LengthDelimited).string(message.message);
+      writer.tag(3, import_runtime267.WireType.LengthDelimited).string(message.message);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime267.UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+      (u == true ? import_runtime268.UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
     return writer;
   }
 };
 var CreateCacheEntryResponse = new CreateCacheEntryResponse$Type();
-var FinalizeCacheEntryUploadRequest$Type = class extends import_runtime270.MessageType {
+var FinalizeCacheEntryUploadRequest$Type = class extends import_runtime271.MessageType {
   static {
     __name(this, "FinalizeCacheEntryUploadRequest$Type");
   }
@@ -64542,9 +64623,9 @@ var FinalizeCacheEntryUploadRequest$Type = class extends import_runtime270.Messa
   }
   create(value) {
     const message = { key: "", sizeBytes: "0", version: "" };
-    globalThis.Object.defineProperty(message, import_runtime269.MESSAGE_TYPE, { enumerable: false, value: this });
+    globalThis.Object.defineProperty(message, import_runtime270.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime268.reflectionMergePartial)(this, message, value);
+      (0, import_runtime269.reflectionMergePartial)(this, message, value);
     return message;
   }
   internalBinaryRead(reader, length, options, target) {
@@ -64574,28 +64655,28 @@ var FinalizeCacheEntryUploadRequest$Type = class extends import_runtime270.Messa
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime267.UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            (u === true ? import_runtime268.UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
       }
     }
     return message;
   }
   internalBinaryWrite(message, writer, options) {
     if (message.metadata)
-      CacheMetadata.internalBinaryWrite(message.metadata, writer.tag(1, import_runtime266.WireType.LengthDelimited).fork(), options).join();
+      CacheMetadata.internalBinaryWrite(message.metadata, writer.tag(1, import_runtime267.WireType.LengthDelimited).fork(), options).join();
     if (message.key !== "")
-      writer.tag(2, import_runtime266.WireType.LengthDelimited).string(message.key);
+      writer.tag(2, import_runtime267.WireType.LengthDelimited).string(message.key);
     if (message.sizeBytes !== "0")
-      writer.tag(3, import_runtime266.WireType.Varint).int64(message.sizeBytes);
+      writer.tag(3, import_runtime267.WireType.Varint).int64(message.sizeBytes);
     if (message.version !== "")
-      writer.tag(4, import_runtime266.WireType.LengthDelimited).string(message.version);
+      writer.tag(4, import_runtime267.WireType.LengthDelimited).string(message.version);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime267.UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+      (u == true ? import_runtime268.UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
     return writer;
   }
 };
 var FinalizeCacheEntryUploadRequest = new FinalizeCacheEntryUploadRequest$Type();
-var FinalizeCacheEntryUploadResponse$Type = class extends import_runtime270.MessageType {
+var FinalizeCacheEntryUploadResponse$Type = class extends import_runtime271.MessageType {
   static {
     __name(this, "FinalizeCacheEntryUploadResponse$Type");
   }
@@ -64626,9 +64707,9 @@ var FinalizeCacheEntryUploadResponse$Type = class extends import_runtime270.Mess
   }
   create(value) {
     const message = { ok: false, entryId: "0", message: "" };
-    globalThis.Object.defineProperty(message, import_runtime269.MESSAGE_TYPE, { enumerable: false, value: this });
+    globalThis.Object.defineProperty(message, import_runtime270.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime268.reflectionMergePartial)(this, message, value);
+      (0, import_runtime269.reflectionMergePartial)(this, message, value);
     return message;
   }
   internalBinaryRead(reader, length, options, target) {
@@ -64654,26 +64735,26 @@ var FinalizeCacheEntryUploadResponse$Type = class extends import_runtime270.Mess
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime267.UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            (u === true ? import_runtime268.UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
       }
     }
     return message;
   }
   internalBinaryWrite(message, writer, options) {
     if (message.ok !== false)
-      writer.tag(1, import_runtime266.WireType.Varint).bool(message.ok);
+      writer.tag(1, import_runtime267.WireType.Varint).bool(message.ok);
     if (message.entryId !== "0")
-      writer.tag(2, import_runtime266.WireType.Varint).int64(message.entryId);
+      writer.tag(2, import_runtime267.WireType.Varint).int64(message.entryId);
     if (message.message !== "")
-      writer.tag(3, import_runtime266.WireType.LengthDelimited).string(message.message);
+      writer.tag(3, import_runtime267.WireType.LengthDelimited).string(message.message);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime267.UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+      (u == true ? import_runtime268.UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
     return writer;
   }
 };
 var FinalizeCacheEntryUploadResponse = new FinalizeCacheEntryUploadResponse$Type();
-var GetCacheEntryDownloadURLRequest$Type = class extends import_runtime270.MessageType {
+var GetCacheEntryDownloadURLRequest$Type = class extends import_runtime271.MessageType {
   static {
     __name(this, "GetCacheEntryDownloadURLRequest$Type");
   }
@@ -64706,9 +64787,9 @@ var GetCacheEntryDownloadURLRequest$Type = class extends import_runtime270.Messa
   }
   create(value) {
     const message = { key: "", restoreKeys: [], version: "" };
-    globalThis.Object.defineProperty(message, import_runtime269.MESSAGE_TYPE, { enumerable: false, value: this });
+    globalThis.Object.defineProperty(message, import_runtime270.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime268.reflectionMergePartial)(this, message, value);
+      (0, import_runtime269.reflectionMergePartial)(this, message, value);
     return message;
   }
   internalBinaryRead(reader, length, options, target) {
@@ -64738,28 +64819,28 @@ var GetCacheEntryDownloadURLRequest$Type = class extends import_runtime270.Messa
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime267.UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            (u === true ? import_runtime268.UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
       }
     }
     return message;
   }
   internalBinaryWrite(message, writer, options) {
     if (message.metadata)
-      CacheMetadata.internalBinaryWrite(message.metadata, writer.tag(1, import_runtime266.WireType.LengthDelimited).fork(), options).join();
+      CacheMetadata.internalBinaryWrite(message.metadata, writer.tag(1, import_runtime267.WireType.LengthDelimited).fork(), options).join();
     if (message.key !== "")
-      writer.tag(2, import_runtime266.WireType.LengthDelimited).string(message.key);
+      writer.tag(2, import_runtime267.WireType.LengthDelimited).string(message.key);
     for (let i = 0; i < message.restoreKeys.length; i++)
-      writer.tag(3, import_runtime266.WireType.LengthDelimited).string(message.restoreKeys[i]);
+      writer.tag(3, import_runtime267.WireType.LengthDelimited).string(message.restoreKeys[i]);
     if (message.version !== "")
-      writer.tag(4, import_runtime266.WireType.LengthDelimited).string(message.version);
+      writer.tag(4, import_runtime267.WireType.LengthDelimited).string(message.version);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime267.UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+      (u == true ? import_runtime268.UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
     return writer;
   }
 };
 var GetCacheEntryDownloadURLRequest = new GetCacheEntryDownloadURLRequest$Type();
-var GetCacheEntryDownloadURLResponse$Type = class extends import_runtime270.MessageType {
+var GetCacheEntryDownloadURLResponse$Type = class extends import_runtime271.MessageType {
   static {
     __name(this, "GetCacheEntryDownloadURLResponse$Type");
   }
@@ -64790,9 +64871,9 @@ var GetCacheEntryDownloadURLResponse$Type = class extends import_runtime270.Mess
   }
   create(value) {
     const message = { ok: false, signedDownloadUrl: "", matchedKey: "" };
-    globalThis.Object.defineProperty(message, import_runtime269.MESSAGE_TYPE, { enumerable: false, value: this });
+    globalThis.Object.defineProperty(message, import_runtime270.MESSAGE_TYPE, { enumerable: false, value: this });
     if (value !== void 0)
-      (0, import_runtime268.reflectionMergePartial)(this, message, value);
+      (0, import_runtime269.reflectionMergePartial)(this, message, value);
     return message;
   }
   internalBinaryRead(reader, length, options, target) {
@@ -64818,21 +64899,21 @@ var GetCacheEntryDownloadURLResponse$Type = class extends import_runtime270.Mess
             throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
           let d = reader.skip(wireType);
           if (u !== false)
-            (u === true ? import_runtime267.UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            (u === true ? import_runtime268.UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
       }
     }
     return message;
   }
   internalBinaryWrite(message, writer, options) {
     if (message.ok !== false)
-      writer.tag(1, import_runtime266.WireType.Varint).bool(message.ok);
+      writer.tag(1, import_runtime267.WireType.Varint).bool(message.ok);
     if (message.signedDownloadUrl !== "")
-      writer.tag(2, import_runtime266.WireType.LengthDelimited).string(message.signedDownloadUrl);
+      writer.tag(2, import_runtime267.WireType.LengthDelimited).string(message.signedDownloadUrl);
     if (message.matchedKey !== "")
-      writer.tag(3, import_runtime266.WireType.LengthDelimited).string(message.matchedKey);
+      writer.tag(3, import_runtime267.WireType.LengthDelimited).string(message.matchedKey);
     let u = options.writeUnknownFields;
     if (u !== false)
-      (u == true ? import_runtime267.UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+      (u == true ? import_runtime268.UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
     return writer;
   }
 };
@@ -65786,70 +65867,32 @@ __name(saveCacheV2, "saveCacheV2");
 var fs8 = __toESM(require("node:fs/promises"), 1);
 var os8 = __toESM(require("node:os"), 1);
 var path13 = __toESM(require("node:path"), 1);
-
-// node_modules/string-argv/index.js
-function parseArgsStringToArgv(value, env, file) {
-  const myArray = [];
-  if (env) {
-    myArray.push(env);
-  }
-  if (file) {
-    myArray.push(file);
-  }
-  let current = "";
-  let inQuote = null;
-  let hasToken = false;
-  let i = 0;
-  while (i < value.length) {
-    const char = value[i];
-    if (inQuote) {
-      if (char === inQuote) {
-        inQuote = null;
-      } else {
-        current += char;
-      }
-    } else {
-      if (char === '"' || char === "'") {
-        inQuote = char;
-        hasToken = true;
-      } else if (/\s/.test(char)) {
-        if (hasToken) {
-          myArray.push(current);
-          current = "";
-          hasToken = false;
-        }
-      } else {
-        current += char;
-        hasToken = true;
-      }
-    }
-    i++;
-  }
-  if (hasToken) {
-    myArray.push(current);
-  }
-  return myArray;
-}
-__name(parseArgsStringToArgv, "parseArgsStringToArgv");
-
-// src/prek.ts
 function formatError(error2) {
   return error2 instanceof Error ? error2.message : String(error2);
 }
 __name(formatError, "formatError");
 async function runPrek(workingDirectory, extraArgs) {
-  const args = [
-    "run",
-    "--show-diff-on-failure",
-    "--color=always",
-    ...parseArgsStringToArgv(extraArgs)
-  ];
+  const args = ["run", "--show-diff-on-failure", "--color=always", ...extraArgs];
   return exec("prek", args, {
     cwd: workingDirectory,
     ignoreReturnCode: true
   });
 }
 __name(runPrek, "runPrek");
+async function getPrekConfigHash(cwd, args) {
+  const { exitCode, stdout } = await getExecOutput("prek", ["cache", "config-hash", ...args], {
+    cwd,
+    ignoreReturnCode: true,
+    silent: true
+  });
+  if (exitCode !== 0) return void 0;
+  const hash2 = stdout.trim();
+  if (!/^[0-9a-f]{64}$/.test(hash2)) {
+    throw new Error("Invalid configuration hash from prek");
+  }
+  return hash2;
+}
+__name(getPrekConfigHash, "getPrekConfigHash");
 async function showVerboseLogs() {
   startGroup("Prek verbose logs");
   try {
@@ -65947,7 +65990,7 @@ function formatError2(error2) {
   return error2 instanceof Error ? error2.message : String(error2);
 }
 __name(formatError2, "formatError");
-async function restorePrekCache(workingDirectory) {
+async function restorePrekCache(workingDirectory, args = []) {
   startGroup("Restore prek cache");
   const cacheDir = await getPrekCacheDir();
   const toolCaches = path14.join(cacheDir, "cache");
@@ -65957,25 +66000,24 @@ async function restorePrekCache(workingDirectory) {
     path14.join(toolCaches, "*"),
     `!${path14.join(toolCaches, "prek")}`
   ];
-  const { primaryKey, restoreKeys } = await buildCacheKeys(workingDirectory);
-  saveState(CACHE_KEY_STATE, primaryKey);
-  saveState(CACHE_PATHS_STATE, JSON.stringify(paths));
-  let matchedKey;
   try {
-    const restoredKey = await restoreCache(paths, primaryKey, restoreKeys);
-    if (restoredKey) {
-      info(`Restored prek cache with key ${restoredKey}`);
-      saveState(CACHE_MATCHED_KEY_STATE, restoredKey);
-      matchedKey = restoredKey;
+    const { primaryKey, restoreKeys } = await buildCacheKeys(workingDirectory, args);
+    saveState(CACHE_KEY_STATE, primaryKey);
+    saveState(CACHE_PATHS_STATE, JSON.stringify(paths));
+    const matchedKey = await restoreCache(paths, primaryKey, restoreKeys);
+    if (matchedKey) {
+      info(`Restored prek cache with key ${matchedKey}`);
+      saveState(CACHE_MATCHED_KEY_STATE, matchedKey);
     } else {
       info(`No cache found for key ${primaryKey}`);
     }
+    return matchedKey === primaryKey;
   } catch (error2) {
     warning(`Failed to restore cache: ${formatError2(error2)}`);
+    return false;
   } finally {
     endGroup();
   }
-  return { matchedKey, primaryKey };
 }
 __name(restorePrekCache, "restorePrekCache");
 async function savePrekCache() {
@@ -66006,7 +66048,7 @@ async function savePrekCache() {
   }
 }
 __name(savePrekCache, "savePrekCache");
-async function buildCacheKeys(workingDirectory) {
+async function buildCacheKeys(workingDirectory, args) {
   const { ImageOS: imageOs, ImageVersion: imageVersion, pythonLocation } = process.env;
   const environmentKey = [
     PREK_CACHE_KEY_PREFIX,
@@ -66020,38 +66062,27 @@ async function buildCacheKeys(workingDirectory) {
     pythonLocation
     // setup-python can select a different interpreter on the same image.
   ].join("|");
-  const configHash = await hashConfigFiles(path14.resolve(workingDirectory));
+  const configHash = await getPrekConfigHash(workingDirectory, args) ?? await hashLegacyConfigs(path14.resolve(workingDirectory));
   const configKey = `${environmentKey}|${configHash}`;
   const primaryKey = `${configKey}|${imageVersion || "unknown"}`;
   const restoreKeys = imageOs && imageVersion ? [`${configKey}|`, `${environmentKey}|`] : [];
   return { primaryKey, restoreKeys };
 }
 __name(buildCacheKeys, "buildCacheKeys");
-async function hashConfigFiles(workingDirectory) {
-  const matcher = await create(getConfigPatterns(workingDirectory).join("\n"));
+async function hashLegacyConfigs(cwd) {
+  const patterns = ["prek.toml", ".pre-commit-config.yaml", ".pre-commit-config.yml"].map((name) => path14.join(cwd, "**", name).replaceAll(path14.sep, "/")).join("\n");
+  const matcher = await create(patterns);
   const files = await matcher.glob();
-  if (files.length === 0) {
-    return "no-config";
-  }
+  if (files.length === 0) return "no-config";
   const digest = crypto4.createHash("sha256");
   for (const file of files.sort()) {
-    digest.update(path14.relative(workingDirectory, file));
+    digest.update(path14.relative(cwd, file));
     digest.update("\0");
-    digest.update(
-      crypto4.createHash("sha256").update(await fs9.readFile(file)).digest()
-    );
+    digest.update(crypto4.hash("sha256", await fs9.readFile(file), "buffer"));
   }
   return digest.digest("hex");
 }
-__name(hashConfigFiles, "hashConfigFiles");
-function getConfigPatterns(workingDirectory) {
-  return [
-    path14.join(workingDirectory, "**", "prek.toml").replaceAll(path14.sep, "/"),
-    path14.join(workingDirectory, "**", ".pre-commit-config.yaml").replaceAll(path14.sep, "/"),
-    path14.join(workingDirectory, "**", ".pre-commit-config.yml").replaceAll(path14.sep, "/")
-  ];
-}
-__name(getConfigPatterns, "getConfigPatterns");
+__name(hashLegacyConfigs, "hashLegacyConfigs");
 
 // src/inputs.ts
 function getInputs() {
@@ -68140,16 +68171,16 @@ function buildChecksumKey(version3, assetName) {
 }
 __name(buildChecksumKey, "buildChecksumKey");
 async function hashFile(filePath) {
-  const hash = crypto6.createHash("sha256");
+  const hash2 = crypto6.createHash("sha256");
   await new Promise((resolve4, reject) => {
     const stream3 = (0, import_node_fs2.createReadStream)(filePath);
     stream3.on("data", (chunk) => {
-      hash.update(chunk);
+      hash2.update(chunk);
     });
     stream3.on("end", resolve4);
     stream3.on("error", reject);
   });
-  return hash.digest("hex");
+  return hash2.digest("hex");
 }
 __name(hashFile, "hashFile");
 
@@ -68162,9 +68193,10 @@ async function run() {
   endGroup();
   setOutput("prek-version", normalizeVersion(version3));
   await installPrek(version3, inputs.sha256);
+  const args = parseArgsStringToArgv(inputs.extraArgs);
   if (inputs.cache) {
-    const { matchedKey, primaryKey } = await restorePrekCache(inputs.workingDirectory);
-    setOutput("cache-hit", String(matchedKey === primaryKey));
+    const exactHit = await restorePrekCache(inputs.workingDirectory, args);
+    setOutput("cache-hit", String(exactHit));
   } else {
     info("Caching disabled via cache=false; skipping cache restore");
     setOutput("cache-hit", "false");
@@ -68175,7 +68207,7 @@ async function run() {
   }
   let exitCode;
   try {
-    exitCode = await runPrek(inputs.workingDirectory, inputs.extraArgs);
+    exitCode = await runPrek(inputs.workingDirectory, args);
   } finally {
     if (inputs.showVerboseLogs) {
       await showVerboseLogs();

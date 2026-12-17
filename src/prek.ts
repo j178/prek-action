@@ -3,23 +3,32 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import * as core from '@actions/core'
 import * as exec from '@actions/exec'
-import { parseArgsStringToArgv } from 'string-argv'
 
 function formatError(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-export async function runPrek(workingDirectory: string, extraArgs: string): Promise<number> {
-  const args = [
-    'run',
-    '--show-diff-on-failure',
-    '--color=always',
-    ...parseArgsStringToArgv(extraArgs),
-  ]
+export async function runPrek(workingDirectory: string, extraArgs: string[]): Promise<number> {
+  const args = ['run', '--show-diff-on-failure', '--color=always', ...extraArgs]
   return exec.exec('prek', args, {
     cwd: workingDirectory,
     ignoreReturnCode: true,
   })
+}
+
+export async function getPrekConfigHash(cwd: string, args: string[]): Promise<string | undefined> {
+  const { exitCode, stdout } = await exec.getExecOutput('prek', ['cache', 'config-hash', ...args], {
+    cwd,
+    ignoreReturnCode: true,
+    silent: true,
+  })
+  if (exitCode !== 0) return undefined
+
+  const hash = stdout.trim()
+  if (!/^[0-9a-f]{64}$/.test(hash)) {
+    throw new Error('Invalid configuration hash from prek')
+  }
+  return hash
 }
 
 export async function showVerboseLogs(): Promise<void> {

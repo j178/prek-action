@@ -1,4 +1,5 @@
 import * as core from '@actions/core'
+import { parseArgsStringToArgv } from 'string-argv'
 import { restorePrekCache, savePrekCache } from './cache'
 import { getInputs } from './inputs'
 import { installPrek } from './install'
@@ -17,9 +18,10 @@ export async function run(): Promise<void> {
 
   await installPrek(version, inputs.sha256)
 
+  const args = parseArgsStringToArgv(inputs.extraArgs)
   if (inputs.cache) {
-    const { matchedKey, primaryKey } = await restorePrekCache(inputs.workingDirectory)
-    core.setOutput('cache-hit', String(matchedKey === primaryKey))
+    const exactHit = await restorePrekCache(inputs.workingDirectory, args)
+    core.setOutput('cache-hit', String(exactHit))
   } else {
     core.info('Caching disabled via cache=false; skipping cache restore')
     core.setOutput('cache-hit', 'false')
@@ -32,7 +34,7 @@ export async function run(): Promise<void> {
 
   let exitCode: number | undefined
   try {
-    exitCode = await runPrek(inputs.workingDirectory, inputs.extraArgs)
+    exitCode = await runPrek(inputs.workingDirectory, args)
   } finally {
     if (inputs.showVerboseLogs) {
       await showVerboseLogs()

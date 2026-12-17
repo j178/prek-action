@@ -2,7 +2,7 @@ import * as fs from 'node:fs/promises'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import * as glob from '@actions/glob'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { CACHE_KEY_STATE, CACHE_MATCHED_KEY_STATE, CACHE_PATHS_STATE } from '../src/types'
 
 const mockContext = vi.hoisted(() => ({
@@ -23,6 +23,7 @@ const toolkitMocks = vi.hoisted(() => ({
       options?: { listeners?: { stdout?: (data: Buffer) => void } },
     ) => Promise<number>
   >(),
+  getExecOutput: vi.fn<typeof import('@actions/exec').getExecOutput>(),
   restoreCache: vi.fn<typeof import('@actions/cache').restoreCache>(),
   saveCache: vi.fn<(paths: string[], primaryKey: string) => Promise<number>>(),
 }))
@@ -50,14 +51,21 @@ vi.mock('@actions/core', () => ({
 
 vi.mock('@actions/exec', () => ({
   exec: toolkitMocks.exec,
+  getExecOutput: toolkitMocks.getExecOutput,
 }))
 
 const { restorePrekCache, savePrekCache } = await import('../src/cache')
 
 async function createWorkingDirectory(): Promise<string> {
   const workingDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'prek-action-cache-test-'))
-  await fs.writeFile(path.join(workingDirectory, 'prek.toml'), 'version = 1\n')
+  onTestFinished(() => fs.rm(workingDirectory, { force: true, recursive: true }))
   return workingDirectory
+}
+
+async function cacheKey(cwd: string): Promise<string> {
+  toolkitMocks.restoreCache.mockClear()
+  await restorePrekCache(cwd)
+  return toolkitMocks.restoreCache.mock.calls[0][1]
 }
 
 function resetMockContext(): void {
@@ -75,6 +83,7 @@ describe('restorePrekCache', () => {
     resetMockContext()
     vi.clearAllMocks()
 
+    toolkitMocks.getExecOutput.mockResolvedValue({ exitCode: 2, stderr: '', stdout: '' })
     toolkitMocks.restoreCache.mockResolvedValue(undefined)
     toolkitMocks.saveCache.mockResolvedValue(123)
     toolkitMocks.exec.mockImplementation(async (_commandLine, _args, options) => {
@@ -87,7 +96,7 @@ describe('restorePrekCache', () => {
     const workingDirectory = await createWorkingDirectory()
     toolkitMocks.restoreCache.mockImplementation(async (_paths, primaryKey) => primaryKey)
 
-    await restorePrekCache(workingDirectory)
+    expect(await restorePrekCache(workingDirectory)).toBe(true)
 
     const [paths, primaryKey] = toolkitMocks.restoreCache.mock.calls[0]
     expect(primaryKey).toBe(mockContext.state[CACHE_KEY_STATE])
@@ -108,21 +117,22 @@ describe('restorePrekCache', () => {
   it('prefers the same config across image builds before falling back to another config', async () => {
     const workingDirectory = await createWorkingDirectory()
     const config = path.join(workingDirectory, 'prek.toml')
+    await fs.writeFile(config, 'repos = []\n')
     vi.stubEnv('ImageOS', 'ubuntu24')
     vi.stubEnv('ImageVersion', '20261122.1')
     vi.stubEnv('pythonLocation', '/opt/python')
 
-    const olderConfig = await restorePrekCache(workingDirectory)
+    const olderConfig = await cacheKey(workingDirectory)
     await fs.appendFile(config, '# new revision\n')
-    const previousBuild = await restorePrekCache(workingDirectory)
+    const previousBuild = await cacheKey(workingDirectory)
     vi.stubEnv('ImageVersion', '20261129.1')
-    const current = await restorePrekCache(workingDirectory)
+    const current = await cacheKey(workingDirectory)
     const [sameConfig, anyConfig] = toolkitMocks.restoreCache.mock.lastCall?.[2] ?? []
-    expect(previousBuild.primaryKey).not.toBe(olderConfig.primaryKey)
-    expect(current.primaryKey).not.toBe(previousBuild.primaryKey)
-    expect(previousBuild.primaryKey.startsWith(sameConfig)).toBe(true)
-    expect(olderConfig.primaryKey.startsWith(sameConfig)).toBe(false)
-    expect(olderConfig.primaryKey.startsWith(anyConfig)).toBe(true)
+    expect(previousBuild).not.toBe(olderConfig)
+    expect(current).not.toBe(previousBuild)
+    expect(previousBuild.startsWith(sameConfig)).toBe(true)
+    expect(olderConfig.startsWith(sameConfig)).toBe(false)
+    expect(olderConfig.startsWith(anyConfig)).toBe(true)
 
     for (const [name, value] of [
       ['ImageOS', 'ubuntu26'],
@@ -130,16 +140,58 @@ describe('restorePrekCache', () => {
     ]) {
       const original = process.env[name]
       vi.stubEnv(name, value)
-      const other = await restorePrekCache(workingDirectory)
-      expect(other.primaryKey).not.toBe(current.primaryKey)
+      const other = await cacheKey(workingDirectory)
+      expect(other).not.toBe(current)
       const otherKeys = toolkitMocks.restoreCache.mock.lastCall?.[2] ?? []
-      expect(otherKeys.some(prefix => current.primaryKey.startsWith(prefix))).toBe(false)
+      expect(otherKeys.some(prefix => current.startsWith(prefix))).toBe(false)
       vi.stubEnv(name, original)
     }
 
     vi.stubEnv('ImageVersion', undefined)
     await restorePrekCache(workingDirectory)
     expect(toolkitMocks.restoreCache.mock.lastCall?.[2] ?? []).toEqual([])
+  })
+
+  it('uses the configuration hash returned by prek for the run arguments', async () => {
+    const cwd = await createWorkingDirectory()
+    const args = ['--all-files', '-C=app', '--config', 'hooks file.toml']
+    const hash = 'a7'.repeat(32)
+    toolkitMocks.getExecOutput.mockResolvedValue({ exitCode: 0, stderr: '', stdout: `${hash}\n` })
+
+    await restorePrekCache(cwd, args)
+
+    expect(toolkitMocks.getExecOutput).toHaveBeenCalledWith(
+      'prek',
+      ['cache', 'config-hash', ...args],
+      expect.objectContaining({ cwd }),
+    )
+    expect(mockContext.state[CACHE_KEY_STATE]).toContain(`|${hash}|`)
+  })
+
+  it('keeps the original standalone config scan when config-hash is unavailable', async () => {
+    const cwd = await createWorkingDirectory()
+    await fs.writeFile(path.join(cwd, 'pyproject.toml'), '[tool.prek]\nrepos = []\n')
+    await fs.writeFile(path.join(cwd, 'Cargo.toml'), '[package.metadata.prek]\nrepos = []\n')
+    expect(await cacheKey(cwd)).toContain('|no-config|')
+
+    await fs.mkdir(path.join(cwd, 'app'))
+    await fs.writeFile(path.join(cwd, 'app/.pre-commit-config.yaml'), 'repos: []\n')
+    expect(await cacheKey(cwd)).not.toContain('|no-config|')
+  })
+
+  it('skips restore and save when prek prints help instead of a hash', async () => {
+    const cwd = await createWorkingDirectory()
+    toolkitMocks.getExecOutput.mockResolvedValue({
+      exitCode: 0,
+      stderr: '',
+      stdout: 'Usage: prek cache config-hash [OPTIONS]\n',
+    })
+
+    expect(await restorePrekCache(cwd)).toBe(false)
+    await savePrekCache()
+    expect(toolkitMocks.restoreCache).not.toHaveBeenCalled()
+    expect(toolkitMocks.saveCache).not.toHaveBeenCalled()
+    expect(mockContext.telemetry.warnings).toHaveLength(1)
   })
 
   it('logs a cache miss without saving a matched key', async () => {
