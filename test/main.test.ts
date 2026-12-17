@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mockContext = vi.hoisted(() => ({
+  exactHit: true,
   failures: [] as string[],
   inputs: {
     extraArgs: '--all-files',
@@ -11,10 +12,6 @@ const mockContext = vi.hoisted(() => ({
     workingDirectory: '/tmp/repo',
   },
   outputs: [] as Array<[string, string]>,
-  restoreResult: {
-    matchedKey: 'prek-v1|0.3.6|Linux|X64|/opt/python|hash',
-    primaryKey: 'prek-v1|0.3.6|Linux|X64|/opt/python|hash',
-  } as { matchedKey?: string; primaryKey: string },
 }))
 
 const coreMocks = vi.hoisted(() => ({
@@ -38,7 +35,7 @@ const dependencyMocks = vi.hoisted(() => ({
   normalizeVersion: vi.fn((version: string) => `v${version.replace(/^v/, '')}`),
   pruneCache: vi.fn(async () => {}),
   resolveVersion: vi.fn(async () => '0.3.6'),
-  restorePrekCache: vi.fn(async () => mockContext.restoreResult),
+  restorePrekCache: vi.fn(async () => mockContext.exactHit),
   runPrek: vi.fn(async () => 0),
   savePrekCache: vi.fn(async () => {}),
   showVerboseLogs: vi.fn(async () => {}),
@@ -82,10 +79,7 @@ function resetMockContext(): void {
     workingDirectory: '/tmp/repo',
   }
   mockContext.outputs = []
-  mockContext.restoreResult = {
-    matchedKey: 'prek-v1|0.3.6|Linux|X64|/opt/python|hash',
-    primaryKey: 'prek-v1|0.3.6|Linux|X64|/opt/python|hash',
-  }
+  mockContext.exactHit = true
 }
 
 describe('run', () => {
@@ -125,11 +119,7 @@ describe('run', () => {
 
   it('reports a cache miss via cache-hit=false and skips prek execution for install-only', async () => {
     mockContext.inputs.installOnly = true
-    mockContext.restoreResult = {
-      matchedKey: undefined,
-      primaryKey: 'prek-v1|0.3.6|Linux|X64|/opt/python|hash',
-    }
-
+    mockContext.exactHit = false
     const { run } = await importMainModule()
 
     await run()

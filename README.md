@@ -141,6 +141,8 @@ The target repository needs a `prek` or pre-commit configuration file:
 - `prek.toml`
 - `.pre-commit-config.yaml`
 - `.pre-commit-config.yml`
+- `pyproject.toml` with `[tool.prek]` (prek 0.6.0 or later)
+- `Cargo.toml` with `[package.metadata.prek]` or `[workspace.metadata.prek]` (prek 0.6.0 or later)
 
 ## Contributing
 

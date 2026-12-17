@@ -4,7 +4,7 @@ import * as path from 'node:path'
 import * as cache from '@actions/cache'
 import * as core from '@actions/core'
 import * as glob from '@actions/glob'
-import { getPrekCacheDir } from './prek'
+import { getPrekCacheDir, getPrekConfigHash } from './prek'
 import {
   CACHE_KEY_STATE,
   CACHE_MATCHED_KEY_STATE,
@@ -12,16 +12,15 @@ import {
   PREK_CACHE_KEY_PREFIX,
 } from './types'
 
-export type RestorePrekCacheResult = {
-  matchedKey?: string
-  primaryKey: string
-}
-
 function formatError(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-export async function restorePrekCache(workingDirectory: string): Promise<RestorePrekCacheResult> {
+/** Return true only for an exact hit. A partial restore still needs a post-job save. */
+export async function restorePrekCache(
+  workingDirectory: string,
+  args: string[] = [],
+): Promise<boolean> {
   core.startGroup('Restore prek cache')
 
   const cacheDir = await getPrekCacheDir()
@@ -35,27 +34,26 @@ export async function restorePrekCache(workingDirectory: string): Promise<Restor
     path.join(toolCaches, '*'),
     `!${path.join(toolCaches, 'prek')}`,
   ]
-  const { primaryKey, restoreKeys } = await buildCacheKeys(workingDirectory)
-  core.saveState(CACHE_KEY_STATE, primaryKey)
-  core.saveState(CACHE_PATHS_STATE, JSON.stringify(paths))
 
-  let matchedKey: string | undefined
   try {
-    const restoredKey = await cache.restoreCache(paths, primaryKey, restoreKeys)
-    if (restoredKey) {
-      core.info(`Restored prek cache with key ${restoredKey}`)
-      core.saveState(CACHE_MATCHED_KEY_STATE, restoredKey)
-      matchedKey = restoredKey
+    const { primaryKey, restoreKeys } = await buildCacheKeys(workingDirectory, args)
+    core.saveState(CACHE_KEY_STATE, primaryKey)
+    core.saveState(CACHE_PATHS_STATE, JSON.stringify(paths))
+
+    const matchedKey = await cache.restoreCache(paths, primaryKey, restoreKeys)
+    if (matchedKey) {
+      core.info(`Restored prek cache with key ${matchedKey}`)
+      core.saveState(CACHE_MATCHED_KEY_STATE, matchedKey)
     } else {
       core.info(`No cache found for key ${primaryKey}`)
     }
+    return matchedKey === primaryKey
   } catch (error) {
     core.warning(`Failed to restore cache: ${formatError(error)}`)
+    return false
   } finally {
     core.endGroup()
   }
-
-  return { matchedKey, primaryKey }
 }
 
 export async function savePrekCache(): Promise<void> {
@@ -92,7 +90,7 @@ export async function savePrekCache(): Promise<void> {
   }
 }
 
-async function buildCacheKeys(workingDirectory: string) {
+async function buildCacheKeys(workingDirectory: string, args: string[]) {
   const { ImageOS: imageOs, ImageVersion: imageVersion, pythonLocation } = process.env
   const environmentKey = [
     PREK_CACHE_KEY_PREFIX, // Keep prek caches separate from other actions' caches.
@@ -101,7 +99,9 @@ async function buildCacheKeys(workingDirectory: string) {
     imageOs, // Ubuntu 24.04 and 26.04 both report Linux but ship different libraries.
     pythonLocation, // setup-python can select a different interpreter on the same image.
   ].join('|')
-  const configHash = await hashConfigFiles(path.resolve(workingDirectory))
+  const configHash =
+    (await getPrekConfigHash(workingDirectory, args)) ??
+    (await hashLegacyConfigs(path.resolve(workingDirectory)))
   const configKey = `${environmentKey}|${configHash}` // Prefer hooks installed for this configuration.
   const primaryKey = `${configKey}|${imageVersion || 'unknown'}` // Each build can save repaired environments.
 
@@ -111,31 +111,20 @@ async function buildCacheKeys(workingDirectory: string) {
   return { primaryKey, restoreKeys }
 }
 
-async function hashConfigFiles(workingDirectory: string): Promise<string> {
-  const matcher = await glob.create(getConfigPatterns(workingDirectory).join('\n'))
+// Preserve the original cache keys for versions without `prek cache config-hash`.
+async function hashLegacyConfigs(cwd: string): Promise<string> {
+  const patterns = ['prek.toml', '.pre-commit-config.yaml', '.pre-commit-config.yml']
+    .map(name => path.join(cwd, '**', name).replaceAll(path.sep, '/'))
+    .join('\n')
+  const matcher = await glob.create(patterns)
   const files = await matcher.glob()
-  if (files.length === 0) {
-    return 'no-config'
-  }
+  if (files.length === 0) return 'no-config'
 
   const digest = crypto.createHash('sha256')
   for (const file of files.sort()) {
-    digest.update(path.relative(workingDirectory, file))
+    digest.update(path.relative(cwd, file))
     digest.update('\0')
-    digest.update(
-      crypto
-        .createHash('sha256')
-        .update(await fs.readFile(file))
-        .digest(),
-    )
+    digest.update(crypto.hash('sha256', await fs.readFile(file), 'buffer'))
   }
   return digest.digest('hex')
-}
-
-function getConfigPatterns(workingDirectory: string): string[] {
-  return [
-    path.join(workingDirectory, '**', 'prek.toml').replaceAll(path.sep, '/'),
-    path.join(workingDirectory, '**', '.pre-commit-config.yaml').replaceAll(path.sep, '/'),
-    path.join(workingDirectory, '**', '.pre-commit-config.yml').replaceAll(path.sep, '/'),
-  ]
 }
