@@ -144,11 +144,6 @@ The target repository needs a `prek` or pre-commit configuration file:
 - `pyproject.toml` with `[tool.prek]` (prek 0.6.0 or later)
 - `Cargo.toml` with `[package.metadata.prek]` or `[workspace.metadata.prek]` (prek 0.6.0 or later)
 
-When prek provides a configuration hash, only the selected prek table in
-`pyproject.toml` or `Cargo.toml` contributes to the cache key. With older versions,
-the action scans the working directory and its subdirectories for `prek.toml`,
-`.pre-commit-config.yaml`, and `.pre-commit-config.yml` only.
-
 ## Contributing
 
 For contributor setup, testing, bundling, and release steps, see [CONTRIBUTING.md](CONTRIBUTING.md).
